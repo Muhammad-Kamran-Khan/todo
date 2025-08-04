@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ToDo App</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: #f0f4f8;
+      color: #333;
+      display: flex;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .card {
+      background: #fff;
+      width: 100%;
+      max-width: 600px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      padding: 1.5rem;
+    }
+
+    h1 {
+      text-align: center;
+      color: #0077b6;
+      margin-bottom: 1rem;
+      font-size: 2rem;
+    }
+
+    form {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    form input,
+    form button {
+      flex: 1 1 calc(33% - 0.75rem);
+      padding: 0.75rem;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 1rem;
+      transition: border-color 0.2s;
+    }
+
+    form input:focus {
+      border-color: #0077b6;
+      outline: none;
+    }
+
+    form button {
+      background: #0077b6;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+    }
+
+    form button:hover {
+      background: #005f86;
+    }
+
+    .filter-container {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .filter-container select {
+      padding: 0.5rem;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      transition: border-color 0.2s;
+    }
+
+    .filter-container select:focus {
+      border-color: #0077b6;
+      outline: none;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      background: #fafafa;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      padding: 0.75rem;
+      margin-bottom: 0.75rem;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    li:hover {
+      background: #f5fbff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    }
+
+    .task-info {
+      flex: 2 1 200px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .task-info .name {
+      font-weight: bold;
+      color: #023e8a;
+    }
+
+    .task-info .date,
+    .task-info .status {
+      font-size: 0.9rem;
+      color: #555;
+    }
+
+    li button {
+      flex: 0 0 auto;
+      padding: 0.5rem 0.8rem;
+      border: none;
+      border-radius: 4px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    li button.update {
+      background: #ffb703;
+      color: #fff;
+    }
+
+    li button.update:hover {
+      background: #e09b00;
+    }
+
+    li button.delete {
+      background: #d00000;
+      color: #fff;
+    }
+
+    li button.delete:hover {
+      background: #a80000;
+    }
+
+    li button.save {
+      background: #0077b6;
+      color: #fff;
+    }
+
+    li button.save:hover {
+      background: #005f86;
+    }
+
+    li input,
+    li select {
+      flex: 1 1 120px;
+      padding: 0.4rem;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+
+    li input:focus,
+    li select:focus {
+      border-color: #0077b6;
+      outline: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="card">
+    <h1>ToDo App</h1>
+    <form id="task-form">
+      <input type="text" id="task-name" placeholder="Enter task name" required>
+      <input type="date" id="task-date" required>
+      <button type="submit">Add Task</button>
+    </form>
+    <div class="filter-container">
+      <label for="filter">Filter:</label>
+      <select id="filter">
+        <option value="All">All</option>
+        <option value="Pending">Pending</option>
+        <option value="In Progress">In Progress</option>
+        <option value="Completed">Completed</option>
+      </select>
+    </div>
+    <p id="show-tasks-count"></p>
+    <ul id="task-list"></ul>
+    <p id="no-results" style="display: none; color: gray; text-align: center;">No results found</p>
+    <button id="completed-tasks-delete"
+      style="display: none; margin-bottom: 1rem; background: #d00000; color: white; padding: 0.6rem; border: none; border-radius: 4px; cursor: pointer;">
+      Delete All Completed Tasks
+    </button>
+  </div>
+
+  <script>
+    const form = document.getElementById('task-form'),
+      list = document.getElementById('task-list'),
+      filterCtrl = document.getElementById('filter');
+    let tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+
+    function saveTasks() {
+      localStorage.setItem('tasks', JSON.stringify(tasks));
+    }
+
+    function applyFilter() {
+      const crit = filterCtrl.value;
+      let found = false;
+
+      const visibleTasks = Array.from(list.children).filter(li => {
+        const s = li.querySelector('.status');
+        if (!s) return false;
+        const st = s.textContent.split(': ')[1];
+        const show = crit === 'All' || st === crit;
+        li.style.display = show ? '' : 'none';
+        if (show) found = true;
+        return show;
+      });
+
+      document.getElementById('show-tasks-count').textContent = `Total tasks: ${visibleTasks.length}`;
+      document.getElementById('no-results').style.display = found ? 'none' : 'block';
+
+      const deleteButton = document.getElementById('completed-tasks-delete');
+      if (crit === 'Completed') {
+        deleteButton.style.display = found ? 'block' : 'none';
+      } else {
+        deleteButton.style.display = 'none';
+      }
+    }
+
+    document.getElementById('completed-tasks-delete').addEventListener('click', () => {
+      tasks = tasks.filter(task => task.status !== 'Completed');
+      saveTasks();
+      renderTasks();
+      applyFilter();
+    })
+
+    function renderTasks() {
+      list.innerHTML = '';
+      tasks.forEach((task, i) => {
+        const li = document.createElement('li');
+
+        const info = document.createElement('div');
+        info.className = 'task-info';
+        const n = document.createElement('span');
+        n.className = 'name'; n.textContent = task.name;
+        const d = document.createElement('span');
+        d.className = 'date'; d.textContent = `Due: ${task.date}`;
+        const s = document.createElement('span');
+        s.className = 'status'; s.textContent = `Status: ${task.status}`;
+        info.append(n, d, s);
+
+        const btnUpdate = document.createElement('button');
+        btnUpdate.className = 'update'; btnUpdate.textContent = 'Update';
+        const btnDelete = document.createElement('button');
+        btnDelete.className = 'delete'; btnDelete.textContent = 'Delete';
+
+        li.append(info, btnUpdate, btnDelete);
+        list.appendChild(li);
+
+        btnDelete.addEventListener('click', () => {
+          tasks.splice(i, 1);
+          saveTasks(); renderTasks(); applyFilter();
+        });
+
+        btnUpdate.addEventListener('click', e => {
+          e.preventDefault();
+          const inName = document.createElement('input');
+          inName.type = 'text'; inName.value = task.name;
+          const inDate = document.createElement('input');
+          inDate.type = 'date'; inDate.value = task.date;
+          const sel = document.createElement('select');
+          ['Pending', 'In Progress', 'Completed'].forEach(stt => {
+            const o = document.createElement('option');
+            o.value = stt; o.textContent = stt;
+            if (task.status === stt) o.selected = true;
+            sel.appendChild(o);
+          });
+          const btnSave = document.createElement('button');
+          btnSave.className = 'save'; btnSave.textContent = 'Save';
+
+          li.innerHTML = '';
+          li.append(inName, inDate, sel, btnSave, btnDelete);
+
+          btnSave.addEventListener('click', ev => {
+            ev.preventDefault();
+            task.name = inName.value;
+            task.date = inDate.value;
+            task.status = sel.value;
+            saveTasks(); renderTasks(); applyFilter();
+          });
+        });
+      });
+    }
+
+    filterCtrl.addEventListener('change', applyFilter);
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const nv = document.getElementById('task-name').value.trim(),
+        dv = document.getElementById('task-date').value;
+      if (!nv || !dv) return;
+      tasks.push({ name: nv, date: dv, status: 'Pending' });
+      saveTasks(); renderTasks(); applyFilter(); form.reset();
+    });
+    renderTasks(); applyFilter();
+  </script>
+</body>
+
+</html>
